@@ -1,0 +1,10 @@
+pandas
+numpy
+scikit-learn
+nltk
+PyPDF2
+joblib
+python-docx
+fastapi
+uvicorn
+python-multipart

@@ -1,0 +1,1309 @@
+<!DOCTYPE html>
+<html class="dark" lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta content="width=device-width, initial-scale=1.0" name="viewport" />
+    <title>ResumeAI Predictor</title>
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Space+Grotesk:wght@600&family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap"
+        rel="stylesheet" />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        :root {
+            --background: #050816;
+            --surface: #0B1120;
+            --surface-bright: #2c3a4c;
+            --on-surface: #d4e4fa;
+            --on-surface-variant: #94A3B8;
+            --primary: #00FFA3;
+            --primary-glow: rgba(0, 255, 163, 0.3);
+            --secondary: #2D5BFF;
+            --secondary-glow: rgba(45, 91, 255, 0.3);
+            --tertiary: #BD00FF;
+            --glass: rgba(11, 17, 32, 0.6);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --radius-card: 24px;
+            --radius-btn: 8px;
+        }
+
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+
+        body {
+            background-color: var(--background);
+            color: var(--on-surface);
+            font-family: 'Inter', sans-serif;
+            letter-spacing: -0.01em;
+        }
+
+        .font-space {
+            font-family: 'Space Grotesk', sans-serif;
+        }
+
+        .glass-card {
+            background: var(--glass);
+            backdrop-filter: blur(40px);
+            border: 1px solid var(--glass-border);
+            position: relative;
+            overflow: hidden;
+            border-radius: var(--radius-card);
+            transition: all 0.4s cubic-bezier(0.23, 1, 0.32, 1);
+        }
+
+        .glass-card::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(circle at var(--mouse-x) var(--mouse-y), var(--primary-glow), transparent 40%);
+            opacity: 0;
+            transition: opacity 0.3s;
+            pointer-events: none;
+        }
+
+        .glass-card:hover {
+            transform: translateY(-5px);
+            border-color: rgba(255, 255, 255, 0.2);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+        }
+
+        .glass-card:hover::before {
+            opacity: 1;
+        }
+
+        .neon-glow-primary {
+            box-shadow: 0 0 20px var(--primary-glow);
+        }
+
+        .nav-active {
+            background: rgba(0, 255, 163, 0.05);
+            color: var(--primary);
+            border-right: 2px solid var(--primary);
+        }
+
+        #bg-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+        }
+
+        /* Holographic Scanner */
+        .scanner-line {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 4px;
+            background: linear-gradient(90deg, transparent, var(--primary), transparent);
+            box-shadow: 0 0 20px var(--primary), 0 0 40px var(--primary);
+            display: none;
+            z-index: 20;
+            filter: blur(1px);
+        }
+
+        .scan-overlay {
+            position: absolute;
+            inset: 0;
+            background: repeating-linear-gradient(0deg, rgba(0, 255, 163, 0.03) 0px, rgba(0, 255, 163, 0.03) 1px, transparent 1px, transparent 2px);
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .scanning .scan-overlay {
+            opacity: 1;
+            animation: flicker 0.1s infinite;
+        }
+
+        @keyframes flicker {
+            0% {
+                opacity: 0.8;
+            }
+
+            50% {
+                opacity: 1;
+            }
+
+            100% {
+                opacity: 0.9;
+            }
+        }
+
+        .intelligence-feed {
+            font-family: 'Space Grotesk', monospace;
+            font-size: 10px;
+            color: var(--primary);
+            opacity: 0.8;
+            scrollbar-width: none;
+        }
+
+        .glow-text {
+            text-shadow: 0 0 15px var(--primary-glow);
+        }
+
+        .magnetic-btn {
+            display: inline-block;
+            transition: transform 0.2s cubic-bezier(0.23, 1, 0.32, 1);
+            border-radius: var(--radius-btn);
+        }
+
+        /* Ambient Glow Pulse */
+        .ambient-glow {
+            position: absolute;
+            width: 400px;
+            height: 400px;
+            background: radial-gradient(circle, var(--primary-glow), transparent 70%);
+            pointer-events: none;
+            z-index: -1;
+            filter: blur(60px);
+            opacity: 0.5;
+        }
+    </style>
+</head>
+
+<body class="bg-background font-body-md text-on-surface antialiased overflow-x-hidden">
+    <canvas id="bg-canvas"></canvas>
+    <!-- Sidebar -->
+    <aside
+        class="fixed left-0 top-0 h-screen w-64 bg-surface/60 backdrop-blur-[40px] border-r border-white/10 shadow-[4px_0_24px_rgba(0,0,0,0.5)] flex flex-col py-8 z-50">
+        <div class="px-6 mb-12">
+            <h1 class="text-2xl font-bold text-primary tracking-tighter font-space">ResumeAI</h1>
+            <p class="text-[10px] text-on-surface-variant tracking-[0.2em] mt-1 uppercase font-space">Predictive
+                Intelligence</p>
+        </div>
+        <nav class="flex-1 space-y-1">
+            <button onclick="showPage('home')" id="nav-home"
+                class="w-full flex items-center gap-3 py-4 px-6 transition-all duration-200 nav-active">
+                <span class="material-symbols-outlined">home</span>
+                <span class="font-bold text-xs uppercase tracking-widest font-space">Home</span>
+            </button>
+            <button onclick="showPage('dashboard')" id="nav-dashboard"
+                class="w-full flex items-center gap-3 py-4 px-6 text-on-surface-variant hover:bg-white/5 hover:text-on-surface transition-all duration-200">
+                <span class="material-symbols-outlined">dashboard</span>
+                <span class="font-bold text-xs uppercase tracking-widest font-space">Dashboard</span>
+            </button>
+            <button onclick="showPage('analytics')" id="nav-analytics"
+                class="w-full flex items-center gap-3 py-4 px-6 text-on-surface-variant hover:bg-white/5 hover:text-on-surface transition-all duration-200">
+                <span class="material-symbols-outlined">analytics</span>
+                <span class="font-bold text-xs uppercase tracking-widest font-space">Analytics</span>
+            </button>
+            <button onclick="showPage('document')" id="nav-document"
+                class="w-full flex items-center gap-3 py-4 px-6 text-on-surface-variant hover:bg-white/5 hover:text-on-surface transition-all duration-200">
+                <span class="material-symbols-outlined">description</span>
+                <span class="font-bold text-xs uppercase tracking-widest font-space">Document</span>
+            </button>
+            <button onclick="showPage('about')" id="nav-about"
+                class="w-full flex items-center gap-3 py-4 px-6 text-on-surface-variant hover:bg-white/5 hover:text-on-surface transition-all duration-200">
+                <span class="material-symbols-outlined">info</span>
+                <span class="font-bold text-xs uppercase tracking-widest font-space">About</span>
+            </button>
+        </nav>
+        <div class="px-6 mt-auto space-y-4">
+            <div id="intel-feed"
+                class="intelligence-feed bg-black/40 p-3 rounded-xl border border-white/5 h-32 overflow-hidden">
+                <div id="feed-content" class="space-y-1">
+                    > SYSTEM IDLE<br>
+                    > WAITING FOR INPUT...
+                </div>
+            </div>
+            <div class="flex items-center gap-3 p-3 rounded-xl bg-white/5 border border-white/5">
+                <div
+                    class="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center border border-primary/20">
+                    <span class="material-symbols-outlined text-primary text-sm">smart_toy</span>
+                </div>
+                <div>
+                    <p class="text-[10px] font-bold text-on-surface uppercase font-space">Neural Engine</p>
+                    <p class="text-[9px] text-primary">v2.4.0-Stable</p>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <header
+        class="sticky top-0 z-40 w-full bg-background/40 backdrop-blur-md border-b border-white/10 flex items-center justify-between px-10 h-16 ml-64 max-w-[calc(100%-16rem)]">
+        <div class="flex items-center gap-4 flex-1">
+            <div class="relative w-full max-w-md">
+                <span
+                    class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant text-sm">search</span>
+                <input id="global-search"
+                    class="w-full bg-white/5 border border-white/10 rounded-full py-2 pl-10 pr-4 text-sm outline-none focus:ring-1 focus:ring-primary transition-all"
+                    placeholder="Search skills, insights, or pages (e.g. 'Dashboard', 'Python')..." type="text" />
+            </div>
+        </div>
+        <div class="flex items-center gap-6">
+            <span class="text-[10px] font-bold text-primary uppercase tracking-[0.3em] font-space">ResumeAI
+                Predictor</span>
+        </div>
+    </header>
+
+    <main class="ml-64 p-10 space-y-8 max-w-[1440px] mx-auto">
+
+        <!-- HOME PAGE -->
+        <div id="page-home" class="space-y-8">
+            <section
+                class="relative overflow-hidden rounded-3xl p-12 flex flex-col justify-center min-h-[360px] bg-gradient-to-br from-[#0B1120] to-[#050816] border border-white/10 group">
+                <div class="ambient-glow"
+                    style="top: -100px; right: -100px; background: radial-gradient(circle, var(--primary-glow), transparent 70%);">
+                </div>
+                <div class="ambient-glow"
+                    style="bottom: -100px; left: -100px; background: radial-gradient(circle, var(--secondary-glow), transparent 70%);">
+                </div>
+
+                <div class="relative z-10 max-w-2xl">
+                    <span
+                        class="inline-block px-4 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary text-[10px] font-bold mb-6 font-space tracking-widest uppercase">Next-Gen
+                        Analytics Engine</span>
+                    <div class="flex flex-col md:flex-row md:items-center gap-8 mb-8 group cursor-default">
+                        <div class="relative flex-shrink-0 w-24 h-24 flex items-center justify-center rounded-[2rem] bg-[#050816] border border-white/10 shadow-[0_0_50px_rgba(0,226,144,0.15)] overflow-hidden group-hover:scale-105 group-hover:shadow-[0_0_80px_rgba(0,226,144,0.4)] transition-all duration-700">
+                            <!-- Dual spinning energy rings -->
+                            <div class="absolute inset-[-100%] bg-[conic-gradient(from_0deg,transparent_0_240deg,#00e290_360deg)] animate-[spin_3s_linear_infinite] opacity-80"></div>
+                            <div class="absolute inset-[-100%] bg-[conic-gradient(from_180deg,transparent_0_240deg,#0044eb_360deg)] animate-[spin_3s_linear_infinite] opacity-80"></div>
+                            
+                            <!-- Inner core container -->
+                            <div class="absolute inset-[3px] rounded-[30px] bg-[#0B1120] flex items-center justify-center z-10 overflow-hidden">
+                                <!-- Inner pulsating ambient glow -->
+                                <div class="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(0,226,144,0.2)_0,transparent_70%)] animate-pulse"></div>
+                                
+                                <!-- Floating Neural Nodes -->
+                                <div class="absolute w-2 h-2 rounded-full bg-[#0044eb] top-4 left-4 shadow-[0_0_10px_#0044eb] animate-bounce" style="animation-delay: 0.2s"></div>
+                                <div class="absolute w-1 h-1 rounded-full bg-[#00e290] bottom-5 right-4 shadow-[0_0_10px_#00e290] animate-ping" style="animation-duration: 2s"></div>
+                                <div class="absolute w-2 h-2 rounded-full bg-cyan-400 top-6 right-5 shadow-[0_0_10px_cyan] animate-bounce" style="animation-delay: 0.5s"></div>
+                                
+                                <!-- Core Icon -->
+                                <span class="material-symbols-outlined text-6xl text-transparent bg-clip-text bg-gradient-to-br from-[#00e290] via-cyan-400 to-[#0044eb] relative z-20 drop-shadow-[0_0_15px_rgba(0,226,144,0.8)]">
+                                    memory
+                                </span>
+                            </div>
+                        </div>
+                        <h2 class="text-5xl lg:text-7xl font-bold text-white leading-tight font-space tracking-tighter drop-shadow-2xl">
+                            AI Resume <br><span class="text-transparent bg-clip-text bg-gradient-to-r from-[#00e290] via-cyan-400 to-[#0044eb] animate-pulse">Predictive Intelligence</span>
+                        </h2>
+                    </div>
+                    <p class="text-lg text-on-surface-variant leading-relaxed font-medium">Unlock your career potential
+                        with our neural-mapped predictive engine. Get instant role matching and deep-skill gap analysis
+                        powered by Industry 4.0 data.</p>
+                </div>
+            </section>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                <div id="drop-zone"
+                    class="lg:col-span-7 glass-card rounded-3xl p-8 flex flex-col items-center justify-center text-center space-y-6 min-h-[400px]">
+                    <div class="scan-overlay"></div>
+                    <div
+                        class="w-20 h-20 rounded-full bg-white/5 flex items-center justify-center border border-white/10 group-hover:scale-110 transition-transform">
+                        <span class="material-symbols-outlined text-4xl text-[#00e290]">cloud_upload</span>
+                    </div>
+                    <div>
+                        <h3 class="text-2xl font-bold text-white">Upload your Resume</h3>
+                        <p class="text-on-surface-variant text-sm mt-2">Drag and drop your PDF, DOCX, or TXT file here
+                        </p>
+                    </div>
+                    <div
+                        class="w-full max-w-md border-2 border-dashed border-white/10 rounded-2xl p-10 hover:border-[#00e290]/50 transition-colors cursor-pointer bg-white/5 group relative overflow-hidden">
+                        <div id="scanner" class="scanner-line"></div>
+                        <input type="file" id="file-input" class="absolute inset-0 z-20 opacity-0 cursor-pointer"
+                            accept=".pdf,.docx,.txt" />
+                        <div class="flex flex-col items-center gap-4 relative z-10">
+                            <span
+                                class="material-symbols-outlined text-on-surface-variant group-hover:text-[#00e290] transition-colors">description</span>
+                            <span id="file-name-display" class="text-xs font-bold uppercase tracking-widest">INITIATE
+                                SCAN</span>
+                        </div>
+                    </div>
+                    <button id="analyze-btn"
+                        class="magnetic-btn bg-gradient-to-r from-[#00e290] to-[#0044eb] text-white px-8 py-4 rounded-xl font-bold text-lg hover:scale-[1.02] active:scale-95 transition-all neon-glow-primary">
+                        Analyze Resume
+                    </button>
+                </div>
+
+                <div class="lg:col-span-5 flex flex-col gap-8">
+                    <div id="result-card" class="glass-card rounded-3xl p-8 border-l-4 border-[#00e290] hidden">
+                        <p class="text-[10px] font-bold text-on-surface-variant mb-1 uppercase tracking-widest">
+                            Predicted Role</p>
+                        <h3 id="predicted-role" class="text-2xl font-bold text-white mb-4">---</h3>
+                        <div class="flex justify-between text-xs font-bold mb-2">
+                            <span class="text-on-surface-variant">Match Confidence</span>
+                            <span id="confidence-val" class="text-[#00e290]">0%</span>
+                        </div>
+                        <div class="h-2 w-full bg-white/5 rounded-full overflow-hidden mb-4">
+                            <div id="confidence-bar" class="h-full bg-[#00e290] transition-all duration-1000"
+                                style="width: 0%"></div>
+                        </div>
+                        <button onclick="showPage('document')"
+                            class="w-full py-3 bg-white/5 border border-white/10 text-white rounded-xl hover:bg-white/10 transition-colors text-sm font-bold flex items-center justify-center gap-2">
+                            <span class="material-symbols-outlined text-sm">compare</span> View AI Optimized Resume
+                        </button>
+                    </div>
+                    <div id="skills-card" class="glass-card rounded-3xl p-8 hidden flex-1">
+                        <p class="text-[10px] font-bold text-on-surface-variant mb-4 uppercase tracking-widest">
+                            Suggested Skills</p>
+                        <div id="skills-list" class="flex flex-wrap gap-2"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- DASHBOARD PAGE -->
+        <div id="page-dashboard" class="hidden space-y-8">
+            <h2 class="text-3xl font-bold text-white">Performance Metrics</h2>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                <div onclick="showScoreModal()"
+                    class="glass-card rounded-3xl p-8 flex flex-col justify-between min-h-[220px] cursor-pointer group hover:border-primary/50 transition-all">
+                    <div class="flex justify-between items-center">
+                        <span class="text-[10px] font-bold text-on-surface-variant uppercase tracking-widest">Resume
+                            Score</span>
+                        <span class="material-symbols-outlined text-[#00e290]">verified</span>
+                    </div>
+                    <div class="flex items-end gap-2">
+                        <span id="dash-score" class="text-6xl font-bold text-white">--</span>
+                        <span class="text-on-surface-variant mb-2">/100</span>
+                    </div>
+                    <p id="dash-rank" class="text-[10px] text-on-surface-variant">Upload a resume to see your ranking
+                    </p>
+                </div>
+                <div onclick="showGrowthModal()"
+                    class="glass-card rounded-3xl p-8 flex flex-col justify-between min-h-[220px] relative overflow-hidden cursor-pointer group hover:border-[#b8c3ff]/50 transition-all">
+                    <div class="absolute bottom-0 right-0 w-32 h-20 opacity-10">
+                        <svg class="w-full h-full text-[#00e290]" viewbox="0 0 100 40">
+                            <path d="M0 40 Q 25 35, 50 20 T 100 5" fill="none" stroke="currentColor" stroke-width="2">
+                            </path>
+                        </svg>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span class="text-[10px] font-bold text-on-surface-variant uppercase tracking-widest">Career
+                            Growth</span>
+                        <span class="material-symbols-outlined text-[#b8c3ff]">trending_up</span>
+                    </div>
+                    <div>
+                        <span id="dash-growth" class="text-2xl font-bold text-white">Pending</span>
+                        <p id="dash-milestone" class="text-sm text-[#b8c3ff] mt-1">Goal: Analyzing profile...</p>
+                    </div>
+                    <p class="text-[10px] text-on-surface-variant">Based on industry trend analysis</p>
+                </div>
+                <div onclick="showSkillGapModal()"
+                    class="glass-card rounded-3xl p-8 flex flex-col justify-between min-h-[220px] cursor-pointer group hover:border-primary/50 transition-all">
+                    <div class="flex justify-between items-center">
+                        <span class="text-[10px] font-bold text-on-surface-variant uppercase tracking-widest">Skill
+                            Gap</span>
+                        <span class="material-symbols-outlined text-[#ffb4ab] group-hover:animate-pulse">warning</span>
+                    </div>
+                    <div>
+                        <div class="flex gap-1 mb-3">
+                            <div id="gap-bar-1" class="h-1.5 flex-1 bg-[#00e290] rounded-full"></div>
+                            <div id="gap-bar-2" class="h-1.5 flex-1 bg-white/10 rounded-full"></div>
+                            <div id="gap-bar-3" class="h-1.5 flex-1 bg-white/10 rounded-full"></div>
+                        </div>
+                        <span id="dash-gap" class="text-lg font-bold">-- Missing Skills</span>
+                    </div>
+                    <p class="text-[10px] text-primary group-hover:underline">Click to view details</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- ANALYTICS PAGE -->
+        <div id="page-analytics" class="hidden space-y-8">
+            <h2 class="text-3xl font-bold text-white flex items-center gap-3">
+                <span class="material-symbols-outlined text-[#00e290]">hub</span>
+                Neural Career Roadmap
+            </h2>
+
+            <div class="glass-card rounded-3xl p-10 relative overflow-hidden">
+                <div
+                    class="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-[#00e290] to-transparent opacity-30">
+                </div>
+
+                <div class="flex flex-col md:flex-row justify-between items-center gap-12 relative z-10">
+                    <div class="flex-1 text-center space-y-4 group cursor-pointer">
+                        <div
+                            class="w-16 h-16 rounded-full bg-[#00e290]/10 border border-[#00e290]/30 flex items-center justify-center mx-auto group-hover:scale-110 transition-transform shadow-[0_0_20px_rgba(0,226,144,0.2)]">
+                            <span class="material-symbols-outlined text-[#00e290]">person</span>
+                        </div>
+                        <h4 class="font-bold text-white">Current Profile</h4>
+                        <p id="roadmap-current" class="text-xs text-on-surface-variant">Analyzing DNA...</p>
+                    </div>
+
+                    <div
+                        class="hidden md:block h-px flex-1 bg-gradient-to-r from-[#00e290]/50 to-[#0044eb]/50 relative">
+                        <div
+                            class="absolute -top-1 left-1/2 -translate-x-1/2 w-2 h-2 rounded-full bg-white shadow-[0_0_10px_white]">
+                        </div>
+                    </div>
+
+                    <div class="flex-1 text-center space-y-4 group cursor-pointer">
+                        <div
+                            class="w-16 h-16 rounded-full bg-[#0044eb]/10 border border-[#0044eb]/30 flex items-center justify-center mx-auto group-hover:scale-110 transition-transform shadow-[0_0_20px_rgba(0,68,235,0.2)]">
+                            <span class="material-symbols-outlined text-[#0044eb]">trending_up</span>
+                        </div>
+                        <h4 class="font-bold text-white">Strategic Growth</h4>
+                        <p id="roadmap-growth" class="text-xs text-on-surface-variant">Mapping trajectory...</p>
+                    </div>
+
+                    <div
+                        class="hidden md:block h-px flex-1 bg-gradient-to-r from-[#0044eb]/50 to-transparent relative border-dashed border-t border-white/20">
+                    </div>
+
+                    <div class="flex-1 text-center space-y-4 group cursor-pointer">
+                        <div
+                            class="w-20 h-20 rounded-full bg-gradient-to-br from-[#00e290] to-[#0044eb] flex items-center justify-center mx-auto group-hover:scale-110 transition-transform shadow-[0_0_30px_rgba(0,226,144,0.4)]">
+                            <span class="material-symbols-outlined text-white text-3xl">workspace_premium</span>
+                        </div>
+                        <h4 class="font-bold text-white text-lg">Peak Forecast</h4>
+                        <p id="roadmap-peak" class="text-xs text-[#00e290] font-bold">Targeting Future...</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <div class="glass-card rounded-3xl p-8 space-y-6 border border-white/10">
+                    <h3 class="text-xl font-bold text-white flex items-center gap-2">
+                        <span class="material-symbols-outlined text-[#00e290]">radar</span>
+                        Skill Distribution
+                    </h3>
+                    <div class="chart-container">
+                        <canvas id="skill-radar-chart"></canvas>
+                    </div>
+                    <p id="ana-rank" class="text-xs text-on-surface-variant">Analysis Pending...</p>
+                </div>
+                <div class="glass-card rounded-3xl p-8 space-y-6 border border-white/10 relative overflow-hidden group">
+                    <div class="ambient-glow"
+                        style="top: -200px; right: -200px; background: radial-gradient(circle, var(--secondary-glow), transparent 70%);">
+                    </div>
+
+                    <h3 class="text-xl font-bold text-white flex items-center gap-2 relative z-10 font-space">
+                        <span class="material-symbols-outlined text-secondary">timeline</span>
+                        Market Intelligence
+                    </h3>
+
+                    <div class="flex flex-col lg:flex-row gap-8 relative z-10">
+                        <div class="flex-1 h-[240px] relative">
+                            <canvas id="market-trend-chart"></canvas>
+                        </div>
+
+                        <div
+                            class="w-full lg:w-40 flex flex-col items-center justify-center border-l border-white/10 pl-8">
+                            <div class="relative w-32 h-32 flex items-center justify-center">
+                                <canvas id="market-heat-gauge" class="absolute inset-0"></canvas>
+                                <div class="text-center z-10">
+                                    <span id="heat-val" class="text-2xl font-bold text-white font-space">0%</span>
+                                    <p class="text-[8px] text-on-surface-variant uppercase tracking-widest font-space">
+                                        Heat</p>
+                                </div>
+                            </div>
+                            <div class="mt-6 text-center">
+                                <span id="market-fit-score"
+                                    class="text-5xl font-bold text-primary glow-text font-space">A+</span>
+                                <p
+                                    class="text-[10px] text-on-surface-variant uppercase tracking-[0.2em] font-space mt-1">
+                                    Fit Score</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-6 border-t border-white/10 pt-6 relative z-10">
+                        <div class="text-center">
+                            <p class="text-[10px] text-on-surface-variant uppercase tracking-widest font-space">Velocity
+                            </p>
+                            <p id="market-velocity" class="text-lg font-bold text-white font-space">92.4%</p>
+                        </div>
+                        <div class="text-center">
+                            <p class="text-[10px] text-on-surface-variant uppercase tracking-widest font-space">Demand
+                            </p>
+                            <p id="market-demand" class="text-lg font-bold text-white font-space">High</p>
+                        </div>
+                        <div class="text-center">
+                            <p class="text-[10px] text-on-surface-variant uppercase tracking-widest font-space">
+                                Intensity</p>
+                            <p id="market-intensity" class="text-lg font-bold text-white font-space">8/10</p>
+                        </div>
+                    </div>
+
+                    <p id="ana-forecast"
+                        class="text-[10px] text-on-surface-variant italic relative z-10 animate-pulse font-space mt-2">
+                        Analysis Pending...</p>
+                </div>
+            </div>
+
+            <!-- Project Impact Matrix -->
+            <div class="glass-card rounded-3xl p-10 mt-8 relative overflow-hidden group">
+                <div class="ambient-glow"
+                    style="top: 50%; left: 50%; transform: translate(-50%, -50%); background: radial-gradient(circle, rgba(189, 0, 255, 0.15), transparent 70%);">
+                </div>
+
+                <h3 class="text-2xl font-bold text-white flex items-center gap-3 relative z-10 font-space mb-8">
+                    <span class="material-symbols-outlined text-tertiary">rocket_launch</span>
+                    Project Impact Matrix
+                </h3>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 relative z-10" id="project-matrix-container">
+                    <!-- Default State -->
+                    <div
+                        class="p-6 rounded-2xl bg-white/5 border border-white/10 hover:border-tertiary/50 transition-all group/card cursor-pointer">
+                        <div class="flex justify-between items-start mb-4">
+                            <h4 class="font-bold text-white group-hover/card:text-tertiary transition-colors">Analyzing
+                                Projects...</h4>
+                            <span class="material-symbols-outlined text-on-surface-variant">arrow_outward</span>
+                        </div>
+                        <p class="text-sm text-on-surface-variant mb-4">Extracting key metrics and impact points from
+                            your profile.</p>
+                        <div class="flex gap-2">
+                            <span class="px-2 py-1 text-[10px] rounded bg-white/5 text-on-surface-variant">...</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- DOCUMENT PAGE -->
+        <div id="page-document" class="hidden space-y-8">
+            <h2 class="text-3xl font-bold text-white flex items-center gap-3">
+                <span class="material-symbols-outlined text-primary">compare_arrows</span>
+                Resume Comparison
+            </h2>
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <!-- Original -->
+                <div class="glass-card rounded-3xl p-8 flex flex-col h-[600px]">
+                    <div class="flex justify-between items-center mb-6">
+                        <h3 class="text-xl font-bold text-white flex items-center gap-2">
+                            <span class="material-symbols-outlined text-on-surface-variant">person</span>
+                            Original Resume
+                        </h3>
+                        <span
+                            class="text-xs px-3 py-1 rounded-full bg-white/5 border border-white/10 text-on-surface-variant">Extracted
+                            Text</span>
+                    </div>
+                    <div class="flex-1 bg-black/40 rounded-2xl p-6 overflow-y-auto border border-white/5">
+                        <pre id="doc-original"
+                            class="text-sm text-on-surface-variant whitespace-pre-wrap font-inter">Pending upload...</pre>
+                    </div>
+                </div>
+                <!-- Improved -->
+                <div
+                    class="glass-card rounded-3xl p-8 flex flex-col h-[600px] border-primary/30 relative overflow-hidden group">
+                    <div class="ambient-glow"
+                        style="top: -100px; right: -100px; background: radial-gradient(circle, var(--primary-glow), transparent 70%);">
+                    </div>
+                    <div class="flex justify-between items-center mb-6 relative z-10">
+                        <h3 class="text-xl font-bold text-white flex items-center gap-2">
+                            <span class="material-symbols-outlined text-primary">auto_awesome</span>
+                            AI Optimized Resume
+                        </h3>
+                        <div class="flex items-center gap-3">
+                            <button onclick="downloadOptimizedResume()" class="flex items-center gap-1 bg-primary/20 hover:bg-primary/30 border border-primary/40 text-primary px-3 py-1 rounded-full text-xs font-bold transition-all hover:scale-105 active:scale-95">
+                                <span class="material-symbols-outlined text-[14px]">download</span>
+                                Download
+                            </button>
+                            <span
+                                class="text-xs px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary">Suggested
+                                Version</span>
+                        </div>
+                    </div>
+                    <div
+                        class="flex-1 bg-primary/5 rounded-2xl p-6 overflow-y-auto border border-primary/10 relative z-10">
+                        <pre id="doc-improved"
+                            class="text-sm text-white whitespace-pre-wrap font-inter">Pending AI generation...</pre>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ABOUT PAGE -->
+        <div id="page-about" class="hidden space-y-8">
+            <div class="glass-card rounded-3xl p-12 max-w-4xl mx-auto space-y-6">
+                <h2 class="text-4xl font-bold text-white">About ResumeAI</h2>
+                <p class="text-lg text-on-surface-variant leading-relaxed">
+                    ResumeAI is a next-generation predictive intelligence platform designed to bridge the gap between
+                    talent and opportunity.
+                    Using advanced Machine Learning (K-Nearest Neighbors) and Natural Language Processing (TF-IDF
+                    Vectorization),
+                    we analyze your professional DNA to find the perfect career match.
+                </p>
+                <div class="grid grid-cols-2 gap-8 pt-6">
+                    <div>
+                        <h4 class="font-bold text-[#00e290] mb-2">The Model</h4>
+                        <p class="text-sm text-on-surface-variant">Trained on thousands of real-world resumes across 20+
+                            industries.</p>
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-[#b8c3ff] mb-2">The Tech</h4>
+                        <p class="text-sm text-on-surface-variant">Built with FastAPI, Scikit-Learn, and
+                            high-performance glassmorphism UI.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Skill Gap Modal -->
+    <div id="skill-gap-modal"
+        class="fixed inset-0 z-[100] hidden flex items-center justify-center p-6 bg-background/80 backdrop-blur-sm">
+        <div class="glass-card w-full max-w-lg p-8 rounded-3xl shadow-2xl border-primary/20">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-2xl font-bold text-white flex items-center gap-2">
+                    <span class="material-symbols-outlined text-primary">analytics</span>
+                    Skill Gap Analysis
+                </h3>
+                <button onclick="hideSkillGapModal()"
+                    class="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center hover:bg-white/10 transition-colors">
+                    <span class="material-symbols-outlined text-sm">close</span>
+                </button>
+            </div>
+
+            <div class="space-y-6">
+                <div>
+                    <p class="text-[10px] font-bold text-on-surface-variant uppercase tracking-widest mb-3">Missing
+                        Skills to Master</p>
+                    <div id="modal-missing-skills" class="flex flex-wrap gap-2">
+                        <!-- Missing skills will be injected here -->
+                    </div>
+                </div>
+
+                <div class="p-4 rounded-2xl bg-primary/5 border border-primary/10">
+                    <p class="text-xs text-on-surface-variant leading-relaxed">
+                        <span class="text-primary font-bold">AI Insight:</span> These skills are highly valued for the
+                        <span id="modal-role-name" class="text-white"></span> role. Adding these to your profile could
+                        increase your match confidence by up to 25%.
+                    </p>
+                </div>
+
+                <button onclick="hideSkillGapModal()"
+                    class="w-full py-4 bg-primary text-background font-bold rounded-xl hover:scale-[1.02] active:scale-95 transition-all">
+                    Got it, I'll Improve!
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Score Modal -->
+    <div id="score-modal"
+        class="fixed inset-0 z-[100] hidden flex items-center justify-center p-6 bg-background/80 backdrop-blur-sm">
+        <div class="glass-card w-full max-w-lg p-8 rounded-3xl shadow-2xl border-primary/20">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-2xl font-bold text-white flex items-center gap-2">
+                    <span class="material-symbols-outlined text-primary">verified</span>
+                    Score Breakdown
+                </h3>
+                <button onclick="hideScoreModal()"
+                    class="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center hover:bg-white/10 transition-colors">
+                    <span class="material-symbols-outlined text-sm">close</span>
+                </button>
+            </div>
+
+            <div class="space-y-6">
+                <div class="grid grid-cols-3 gap-4 text-center">
+                    <div class="p-4 bg-white/5 rounded-xl border border-white/10">
+                        <p class="text-[10px] text-on-surface-variant uppercase tracking-widest mb-1">Impact</p>
+                        <p id="modal-impact-score" class="text-xl font-bold text-white">--</p>
+                    </div>
+                    <div class="p-4 bg-white/5 rounded-xl border border-white/10">
+                        <p class="text-[10px] text-on-surface-variant uppercase tracking-widest mb-1">Format</p>
+                        <p id="modal-format-score" class="text-xl font-bold text-white">--</p>
+                    </div>
+                    <div class="p-4 bg-white/5 rounded-xl border border-white/10">
+                        <p class="text-[10px] text-on-surface-variant uppercase tracking-widest mb-1">Keywords</p>
+                        <p id="modal-keyword-score" class="text-xl font-bold text-white">--</p>
+                    </div>
+                </div>
+
+                <div>
+                    <p class="text-[10px] font-bold text-on-surface-variant uppercase tracking-widest mb-3">Actionable
+                        Feedback</p>
+                    <div id="modal-score-improvements" class="space-y-2">
+                        <!-- Improvements will be injected here -->
+                    </div>
+                </div>
+
+                <button onclick="hideScoreModal()"
+                    class="w-full py-4 bg-primary text-background font-bold rounded-xl hover:scale-[1.02] active:scale-95 transition-all">
+                    I will improve these
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Growth Modal -->
+    <div id="growth-modal"
+        class="fixed inset-0 z-[100] hidden flex items-center justify-center p-6 bg-background/80 backdrop-blur-sm">
+        <div class="glass-card w-full max-w-lg p-8 rounded-3xl shadow-2xl border-[#b8c3ff]/20">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-2xl font-bold text-white flex items-center gap-2">
+                    <span class="material-symbols-outlined text-[#b8c3ff]">trending_up</span>
+                    Career Trajectory
+                </h3>
+                <button onclick="hideGrowthModal()"
+                    class="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center hover:bg-white/10 transition-colors">
+                    <span class="material-symbols-outlined text-sm">close</span>
+                </button>
+            </div>
+
+            <div class="space-y-6">
+                <div class="p-4 rounded-2xl bg-[#b8c3ff]/5 border border-[#b8c3ff]/10">
+                    <p class="text-sm text-white">
+                        Your profile is aligned with <span id="modal-growth-trend"
+                            class="text-[#b8c3ff] font-bold"></span> growth.
+                    </p>
+                </div>
+
+                <div>
+                    <p class="text-[10px] font-bold text-on-surface-variant uppercase tracking-widest mb-3">Identified
+                        Bottlenecks</p>
+                    <div id="modal-growth-bottlenecks" class="space-y-2">
+                        <!-- Bottlenecks will be injected here -->
+                    </div>
+                </div>
+
+                <button onclick="hideGrowthModal(); showPage('analytics');"
+                    class="w-full py-4 bg-gradient-to-r from-[#b8c3ff] to-[#2D5BFF] text-white font-bold rounded-xl hover:scale-[1.02] active:scale-95 transition-all shadow-[0_0_20px_rgba(45,91,255,0.3)]">
+                    View Career Roadmap
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let userData = null;
+        let radarChart = null;
+        let trendChart = null;
+        let heatGauge = null;
+
+        // --- CURSOR TRACKING ---
+        document.addEventListener('mousemove', (e) => {
+            // Spotlight effect for cards
+            document.querySelectorAll('.glass-card').forEach(card => {
+                const rect = card.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const y = e.clientY - rect.top;
+                card.style.setProperty('--mouse-x', `${x}px`);
+                card.style.setProperty('--mouse-y', `${y}px`);
+            });
+        });
+
+        // --- THREE.JS ENHANCED BACKGROUND ---
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('bg-canvas'), alpha: true, antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+        // Neural Particles
+        const particlesGeometry = new THREE.BufferGeometry();
+        const count = 2000;
+        const positions = new Float32Array(count * 3);
+        for (let i = 0; i < count * 3; i++) positions[i] = (Math.random() - 0.5) * 15;
+        particlesGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+
+        const particlesMaterial = new THREE.PointsMaterial({
+            size: 0.012,
+            color: 0x00FFA3,
+            transparent: true,
+            opacity: 0.3,
+            blending: THREE.AdditiveBlending
+        });
+        const particlesMesh = new THREE.Points(particlesGeometry, particlesMaterial);
+        scene.add(particlesMesh);
+
+        // Connections
+        const lineMaterial = new THREE.LineBasicMaterial({ color: 0x00FFA3, transparent: true, opacity: 0.05 });
+        const lineGeometry = new THREE.BufferGeometry();
+        const lineMesh = new THREE.LineSegments(lineGeometry, lineMaterial);
+        scene.add(lineMesh);
+
+        camera.position.z = 5;
+
+        let mouseX = 0, mouseY = 0;
+        document.addEventListener('mousemove', (e) => {
+            mouseX = (e.clientX / window.innerWidth - 0.5);
+            mouseY = (e.clientY / window.innerHeight - 0.5);
+
+            // Cursor following glow
+            gsap.to('.ambient-glow', {
+                x: e.clientX - 200,
+                y: e.clientY - 200,
+                duration: 1.5,
+                ease: "power2.out"
+            });
+        });
+
+        function animateBg() {
+            requestAnimationFrame(animateBg);
+            particlesMesh.rotation.y += 0.0003;
+            particlesMesh.rotation.x += (mouseY * 0.05 - particlesMesh.rotation.x) * 0.05;
+            particlesMesh.rotation.y += (mouseX * 0.05 - particlesMesh.rotation.y) * 0.05;
+
+            renderer.render(scene, camera);
+        }
+        animateBg();
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // --- MAGNETIC BUTTONS ---
+        document.querySelectorAll('.magnetic-btn, nav button').forEach(btn => {
+            btn.addEventListener('mousemove', (e) => {
+                const rect = btn.getBoundingClientRect();
+                const x = e.clientX - rect.left - rect.width / 2;
+                const y = e.clientY - rect.top - rect.height / 2;
+                gsap.to(btn, {
+                    x: x * 0.3,
+                    y: y * 0.3,
+                    duration: 0.3,
+                    ease: "power2.out"
+                });
+            });
+            btn.addEventListener('mouseleave', () => {
+                gsap.to(btn, { x: 0, y: 0, duration: 0.5, ease: "elastic.out(1, 0.3)" });
+            });
+        });
+
+        // --- INTELLIGENCE FEED ---
+        const feed = document.getElementById('feed-content');
+        function addLog(msg) {
+            const div = document.createElement('div');
+            div.className = 'overflow-hidden whitespace-nowrap border-r-2 border-primary w-0';
+            div.innerHTML = `> ${msg}`;
+            feed.prepend(div);
+
+            gsap.to(div, {
+                width: '100%',
+                duration: 0.5,
+                ease: "power1.inOut",
+                onComplete: () => { div.style.borderRight = 'none'; }
+            });
+
+            if (feed.children.length > 20) feed.lastElementChild.remove();
+        }
+
+        // --- PAGE NAVIGATION ---
+        function showPage(pageId) {
+            const navs = ['home', 'dashboard', 'document', 'analytics', 'about'];
+            navs.forEach(n => {
+                document.getElementById(`nav-${n}`).classList.remove('nav-active', 'text-on-surface');
+                document.getElementById(`nav-${n}`).classList.add('text-on-surface-variant');
+                document.getElementById(`page-${n}`).classList.add('hidden');
+            });
+            document.getElementById(`nav-${pageId}`).classList.add('nav-active', 'text-on-surface');
+            document.getElementById(`nav-${pageId}`).classList.remove('text-on-surface-variant');
+            document.getElementById(`page-${pageId}`).classList.remove('hidden');
+
+            gsap.fromTo(`#page-${pageId} > *`,
+                { y: 30, opacity: 0, filter: 'blur(10px)' },
+                { y: 0, opacity: 1, filter: 'blur(0px)', duration: 0.8, stagger: 0.1, ease: "power3.out" }
+            );
+
+            if (userData) updateUI(userData);
+        }
+
+        function animateCounter(id, start, end, duration) {
+            let obj = { val: start };
+            gsap.to(obj, {
+                val: end,
+                duration: duration,
+                ease: "power2.out",
+                onUpdate: () => {
+                    document.getElementById(id).textContent = Math.ceil(obj.val);
+                }
+            });
+        }
+
+        function updateUI(data) {
+            if (document.getElementById('predicted-role')) {
+                document.getElementById('predicted-role').textContent = data.role || "---";
+                document.getElementById('confidence-val').textContent = (data.confidence || 0) + '%';
+                gsap.to('#confidence-bar', { width: (data.confidence || 0) + '%', duration: 1.5, ease: "power2.inOut" });
+
+                if (data.original_resume) document.getElementById('doc-original').textContent = data.original_resume;
+                if (data.improved_resume) document.getElementById('doc-improved').textContent = data.improved_resume;
+
+                const skillsList = document.getElementById('skills-list');
+                if (skillsList && data.suggested_skills) {
+                    skillsList.innerHTML = '';
+                    data.suggested_skills.forEach((skill, i) => {
+                        const s = document.createElement('span');
+                        const isPresent = data.present_skills && data.present_skills.includes(skill);
+                        s.className = `px-4 py-2 rounded-full border text-xs font-semibold opacity-0 scale-50 ${isPresent ? 'bg-primary/10 border-primary/30 text-primary' : 'bg-white/5 border-white/10 text-on-surface-variant'}`;
+                        s.textContent = skill;
+                        skillsList.appendChild(s);
+                        gsap.to(s, { opacity: 1, scale: 1, duration: 0.5, delay: i * 0.1, ease: "back.out" });
+                    });
+                }
+                document.getElementById('result-card').classList.remove('hidden');
+                document.getElementById('skills-card').classList.remove('hidden');
+            }
+
+            if (document.getElementById('dash-score')) {
+                animateCounter('dash-score', 0, data.resume_score || 0, 2);
+                document.getElementById('dash-rank').textContent = (data.global_rank || "---") + " of applicants";
+                document.getElementById('dash-growth').textContent = data.career_growth || "Rapid";
+                document.getElementById('dash-milestone').textContent = "Next: " + (data.forecast_role || "Senior");
+                document.getElementById('dash-gap').textContent = (data.skill_gap || "0") + " Gaps Identified";
+
+                // Update gap bars based on severity
+                const gapBars = [1, 2, 3];
+                const severity = data.skill_gap > 5 ? 1 : (data.skill_gap > 2 ? 2 : 3);
+                gapBars.forEach(i => {
+                    const bar = document.getElementById(`gap-bar-${i}`);
+                    if (i <= severity) {
+                        bar.className = `h-1.5 flex-1 rounded-full ${severity === 1 ? 'bg-red-500' : (severity === 2 ? 'bg-yellow-500' : 'bg-primary')}`;
+                    } else {
+                        bar.className = 'h-1.5 flex-1 bg-white/10 rounded-full';
+                    }
+                });
+
+                if (data.market_heat !== undefined) {
+                    document.getElementById('heat-val').textContent = data.market_heat + '%';
+                    document.getElementById('market-fit-score').textContent = data.fit_score || 'A+';
+                    document.getElementById('market-velocity').textContent = data.velocity || '92.4%';
+                    document.getElementById('market-demand').textContent = data.demand || 'High';
+                    document.getElementById('market-intensity').textContent = data.intensity || '8/10';
+                    document.getElementById('ana-forecast').textContent = "Analysis Complete";
+                    document.getElementById('ana-forecast').classList.remove('animate-pulse');
+                }
+
+                if (document.getElementById('roadmap-current')) {
+                    const presentSkillsCount = data.present_skills ? data.present_skills.length : 0;
+                    document.getElementById('roadmap-current').textContent = `${data.role || 'Professional'} (${presentSkillsCount} core skills verified)`;
+
+                    const topMissing = data.missing_skills && data.missing_skills.length > 0 ? data.missing_skills.slice(0, 2).join(', ') : 'Advanced methodologies';
+                    document.getElementById('roadmap-growth').textContent = `Mastering ${topMissing}`;
+
+                    document.getElementById('roadmap-peak').textContent = `Targeting ${data.forecast_role || 'Senior Position'}`;
+                }
+
+                if (document.getElementById('ana-rank')) {
+                    const projCount = data.project_impact ? data.project_impact.length : 0;
+                    document.getElementById('ana-rank').textContent = projCount > 0
+                        ? `Skill vectors correlate directly with your ${projCount} high-impact projects.`
+                        : `Skill vectors mapped from profile DNA.`;
+                }
+            }
+
+            if (data.project_impact && document.getElementById('project-matrix-container')) {
+                const matrixContainer = document.getElementById('project-matrix-container');
+                matrixContainer.innerHTML = '';
+                data.project_impact.forEach((proj, i) => {
+                    const card = document.createElement('div');
+                    card.className = 'p-6 rounded-2xl bg-white/5 border border-white/10 hover:border-tertiary/50 transition-all group/card cursor-pointer opacity-0 translate-y-4';
+
+                    let techHtml = '';
+                    if (proj.tech) {
+                        proj.tech.forEach(t => {
+                            techHtml += `<span class="px-2 py-1 text-[10px] rounded bg-white/5 text-on-surface-variant font-space">${t}</span>`;
+                        });
+                    }
+
+                    card.innerHTML = `
+                        <div class="flex justify-between items-start mb-4">
+                            <h4 class="font-bold text-white group-hover/card:text-tertiary transition-colors">${proj.title}</h4>
+                            <span class="material-symbols-outlined text-on-surface-variant group-hover/card:text-tertiary transition-colors">arrow_outward</span>
+                        </div>
+                        ${proj.description ? `<p class="text-xs text-on-surface-variant mb-3 leading-relaxed">${proj.description}</p>` : ''}
+                        <p class="text-sm text-white font-bold mb-4">${proj.metric}</p>
+                        <div class="flex gap-2 flex-wrap">
+                            ${techHtml}
+                        </div>
+                    `;
+                    matrixContainer.appendChild(card);
+                    gsap.to(card, { opacity: 1, y: 0, duration: 0.5, delay: 0.5 + (i * 0.2), ease: "power2.out" });
+                });
+            }
+
+            initCharts(data);
+        }
+
+        function showSkillGapModal() {
+            if (!userData || !userData.missing_skills) return;
+
+            const container = document.getElementById('modal-missing-skills');
+            const roleName = document.getElementById('modal-role-name');
+            roleName.textContent = userData.role;
+            container.innerHTML = '';
+
+            userData.missing_skills.forEach((skill, i) => {
+                const s = document.createElement('span');
+                s.className = 'px-4 py-2 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-xs font-bold opacity-0 translate-y-4';
+                s.textContent = skill;
+                container.appendChild(s);
+                gsap.to(s, { opacity: 1, y: 0, duration: 0.4, delay: i * 0.05, ease: "power2.out" });
+            });
+
+            const modal = document.getElementById('skill-gap-modal');
+            modal.classList.remove('hidden');
+            gsap.fromTo('#skill-gap-modal > div',
+                { scale: 0.9, opacity: 0, y: 20 },
+                { scale: 1, opacity: 1, y: 0, duration: 0.5, ease: "back.out(1.7)" }
+            );
+        }
+
+        function hideSkillGapModal() {
+            gsap.to('#skill-gap-modal > div', {
+                scale: 0.9, opacity: 0, y: 20, duration: 0.3, ease: "power2.in",
+                onComplete: () => document.getElementById('skill-gap-modal').classList.add('hidden')
+            });
+        }
+
+        function showScoreModal() {
+            if (!userData || !userData.score_improvements) return;
+
+            document.getElementById('modal-impact-score').textContent = userData.impact_score + '/100';
+            document.getElementById('modal-format-score').textContent = userData.formatting_score + '/100';
+            document.getElementById('modal-keyword-score').textContent = userData.keyword_score + '%';
+
+            const container = document.getElementById('modal-score-improvements');
+            container.innerHTML = '';
+
+            userData.score_improvements.forEach((imp, i) => {
+                const div = document.createElement('div');
+                div.className = 'flex items-start gap-2 p-3 rounded-xl bg-white/5 border border-white/10 opacity-0 translate-y-4';
+                div.innerHTML = `<span class="material-symbols-outlined text-primary text-sm mt-0.5">check_circle</span><p class="text-xs text-on-surface-variant flex-1">${imp}</p>`;
+                container.appendChild(div);
+                gsap.to(div, { opacity: 1, y: 0, duration: 0.4, delay: i * 0.1, ease: "power2.out" });
+            });
+
+            const modal = document.getElementById('score-modal');
+            modal.classList.remove('hidden');
+            gsap.fromTo('#score-modal > div',
+                { scale: 0.9, opacity: 0, y: 20 },
+                { scale: 1, opacity: 1, y: 0, duration: 0.5, ease: "back.out(1.7)" }
+            );
+        }
+
+        function hideScoreModal() {
+            gsap.to('#score-modal > div', {
+                scale: 0.9, opacity: 0, y: 20, duration: 0.3, ease: "power2.in",
+                onComplete: () => document.getElementById('score-modal').classList.add('hidden')
+            });
+        }
+
+        function showGrowthModal() {
+            if (!userData || !userData.growth_bottlenecks) return;
+
+            document.getElementById('modal-growth-trend').textContent = userData.career_growth;
+
+            const container = document.getElementById('modal-growth-bottlenecks');
+            container.innerHTML = '';
+
+            userData.growth_bottlenecks.forEach((bot, i) => {
+                const div = document.createElement('div');
+                div.className = 'flex items-start gap-2 p-3 rounded-xl bg-white/5 border border-white/10 opacity-0 translate-y-4';
+                div.innerHTML = `<span class="material-symbols-outlined text-[#ffb4ab] text-sm mt-0.5">info</span><p class="text-xs text-on-surface-variant flex-1">${bot}</p>`;
+                container.appendChild(div);
+                gsap.to(div, { opacity: 1, y: 0, duration: 0.4, delay: i * 0.1, ease: "power2.out" });
+            });
+
+            const modal = document.getElementById('growth-modal');
+            modal.classList.remove('hidden');
+            gsap.fromTo('#growth-modal > div',
+                { scale: 0.9, opacity: 0, y: 20 },
+                { scale: 1, opacity: 1, y: 0, duration: 0.5, ease: "back.out(1.7)" }
+            );
+        }
+
+        function hideGrowthModal() {
+            gsap.to('#growth-modal > div', {
+                scale: 0.9, opacity: 0, y: 20, duration: 0.3, ease: "power2.in",
+                onComplete: () => document.getElementById('growth-modal').classList.add('hidden')
+            });
+        }
+
+        function initCharts(data) {
+            const ctxRadar = document.getElementById('skill-radar-chart').getContext('2d');
+            const ctxTrend = document.getElementById('market-trend-chart').getContext('2d');
+            const ctxGauge = document.getElementById('market-heat-gauge').getContext('2d');
+
+            const labels = data.radar_labels ? data.radar_labels : ['Tech', 'Soft', 'Domain', 'Tools', 'Exp'];
+            const values = data.radar_values ? data.radar_values : [80, 70, 90, 60, 85];
+
+            if (radarChart) radarChart.destroy();
+            radarChart = new Chart(ctxRadar, {
+                type: 'radar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Profile',
+                        data: values,
+                        backgroundColor: 'rgba(0, 255, 163, 0.1)',
+                        borderColor: '#00FFA3',
+                        borderWidth: 2,
+                        pointBackgroundColor: '#00FFA3',
+                        pointHoverBorderColor: '#fff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: { r: { grid: { color: 'rgba(255,255,255,0.03)' }, angleLines: { color: 'rgba(255,255,255,0.03)' }, ticks: { display: false }, pointLabels: { color: '#94A3B8', font: { size: 10, family: 'Space Grotesk' } } } },
+                    plugins: { legend: { display: false } }
+                }
+            });
+
+            if (trendChart) trendChart.destroy();
+            const trendGradient = ctxTrend.createLinearGradient(0, 0, 0, 240);
+            trendGradient.addColorStop(0, 'rgba(45, 91, 255, 0.2)');
+            trendGradient.addColorStop(1, 'rgba(45, 91, 255, 0)');
+
+            trendChart = new Chart(ctxTrend, {
+                type: 'line',
+                data: {
+                    labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
+                    datasets: [{
+                        data: data.market_trend ? data.market_trend : [40, 65, 55, 85, 75, 95],
+                        borderColor: '#2D5BFF',
+                        borderWidth: 4,
+                        pointBackgroundColor: '#2D5BFF',
+                        pointBorderColor: '#fff',
+                        pointBorderWidth: 2,
+                        pointRadius: 4,
+                        pointHoverRadius: 6,
+                        tension: 0.45,
+                        fill: true,
+                        backgroundColor: trendGradient
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: { display: false },
+                        y: { display: false, min: 0, max: 110 }
+                    },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: { enabled: false }
+                    },
+                    animation: { duration: 2000, easing: 'easeOutQuart' }
+                }
+            });
+
+            if (heatGauge) heatGauge.destroy();
+            const heatValue = data.market_heat !== undefined ? data.market_heat : 85;
+            heatGauge = new Chart(ctxGauge, {
+                type: 'doughnut',
+                data: { datasets: [{ data: [heatValue, 100 - heatValue], backgroundColor: ['#00FFA3', 'rgba(255,255,255,0.05)'], circumference: 240, rotation: 240, borderRadius: 20, borderWeight: 0 }] },
+                options: { cutout: '85%', plugins: { legend: { display: false }, tooltip: { enabled: false } }, animation: { duration: 2000 } }
+            });
+        }
+
+        const fileInput = document.getElementById('file-input');
+        const analyzeBtn = document.getElementById('analyze-btn');
+        const dropZone = document.getElementById('drop-zone');
+        const globalSearch = document.getElementById('global-search');
+
+        globalSearch.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                const query = e.target.value.trim().toLowerCase();
+                if (!query) return;
+
+                // 1. Navigation
+                const pages = ['home', 'dashboard', 'document', 'analytics', 'about'];
+                if (pages.includes(query)) {
+                    showPage(query);
+                    addLog(`NAVIGATING TO: ${query.toUpperCase()}`);
+                    e.target.value = '';
+                    return;
+                }
+
+                // 2. Skill Insights Search
+                if (userData) {
+                    const present = userData.present_skills ? userData.present_skills.map(s => s.toLowerCase()) : [];
+                    const missing = userData.missing_skills ? userData.missing_skills.map(s => s.toLowerCase()) : [];
+
+                    if (present.includes(query) || present.some(s => s.includes(query))) {
+                        addLog(`[MATCH] Core Skill Verified: ${query.toUpperCase()}`);
+                        e.target.style.borderColor = '#00e290';
+                        setTimeout(() => e.target.style.borderColor = '', 1000);
+                    } else if (missing.includes(query) || missing.some(s => s.includes(query))) {
+                        addLog(`[GAP] Skill Missing: ${query.toUpperCase()} - Recommended for growth`);
+                        e.target.style.borderColor = '#ef4444'; // red-500
+                        setTimeout(() => e.target.style.borderColor = '', 1000);
+                    } else {
+                        addLog(`[INFO] '${query}' not found in current analysis profile.`);
+                    }
+                } else {
+                    addLog(`[SYS] Awaiting scan data to search insights.`);
+                }
+
+                e.target.value = '';
+            }
+        });
+
+        function downloadOptimizedResume() {
+            if (!userData || !userData.improved_resume) {
+                alert("No optimized resume available to download.");
+                return;
+            }
+            const blob = new Blob([userData.improved_resume], { type: 'text/plain' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'AI_Optimized_Resume.txt';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                document.getElementById('file-name-display').textContent = e.target.files[0].name;
+                document.getElementById('file-name-display').classList.add('text-primary');
+            } else {
+                document.getElementById('file-name-display').textContent = 'INITIATE SCAN';
+                document.getElementById('file-name-display').classList.remove('text-primary');
+            }
+        });
+
+        analyzeBtn.addEventListener('click', async () => {
+            if (fileInput.files.length === 0) return alert('No file selected.');
+
+            analyzeBtn.disabled = true;
+            analyzeBtn.innerHTML = '<span class="animate-pulse">NEURAL MAPPING...</span>';
+            dropZone.classList.add('scanning');
+
+            const scanner = document.getElementById('scanner');
+            scanner.style.display = 'block';
+            gsap.to(scanner, { top: '100%', duration: 1.5, repeat: -1, ease: "none" });
+
+            addLog("INITIALIZING QUANTUM SCAN...");
+            setTimeout(() => addLog("EXTRACTING SEMANTIC VECTORS..."), 800);
+            setTimeout(() => addLog("CROSS-REFERENCING INDUSTRY DATABASE..."), 1600);
+
+            const formData = new FormData();
+            formData.append('file', fileInput.files[0]);
+
+            try {
+                const response = await fetch('/analyze', { method: 'POST', body: formData });
+                const data = await response.json();
+                if (response.ok) {
+                    addLog("SCAN COMPLETE. MATCH FOUND.");
+                    userData = data;
+                    updateUI(data);
+                    setTimeout(() => showPage('dashboard'), 2000);
+                } else alert('Error: ' + data.error);
+            } catch (e) { alert('Error: ' + e.message); }
+            finally {
+                gsap.killTweensOf(scanner);
+                scanner.style.display = 'none';
+                dropZone.classList.remove('scanning');
+                analyzeBtn.disabled = false;
+                analyzeBtn.textContent = 'Analyze Resume';
+            }
+        });
+
+        window.addEventListener('DOMContentLoaded', () => {
+            gsap.from('aside', { x: -100, opacity: 0, duration: 1, ease: "power4.out" });
+            gsap.from('header', { y: -50, opacity: 0, duration: 1, delay: 0.2, ease: "power4.out" });
+            gsap.from('#page-home > *', { y: 50, opacity: 0, duration: 1.2, delay: 0.5, stagger: 0.2, ease: "power4.out" });
+        });
+    </script>
+</body>
+
+</html>
